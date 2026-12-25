@@ -1199,6 +1199,8 @@ impl App {
             tray::stop();
             taskbar::give_back(Duration::ZERO);
             self.st.tray.clear();
+            self.st.tray_owners.clear();
+            self.dirty |= topic::TRAY;
         }
         self.reserve();
     }
@@ -1735,6 +1737,15 @@ impl App {
                     icons.insert(format!("tray:{i}"), b);
                 }
                 drop(icons);
+                // Resolve each distinct owner only once, not on every paint or layout pass.
+                let mut owners = std::collections::HashMap::new();
+                let mut names = Vec::with_capacity(v.len());
+                for t in &v {
+                    let pid = tray::owner_pid(t);
+                    let stem = owners.entry(pid).or_insert_with(|| util::process_path(pid).map(|p| util::file_stem(&p)).unwrap_or_default());
+                    names.push(stem.clone());
+                }
+                self.st.tray_owners = names;
                 self.st.tray = v;
                 self.dirty |= topic::TRAY;
             }

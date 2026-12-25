@@ -379,6 +379,8 @@ pub struct State {
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
     pub tray: Vec<os::tray::Icon>,
+    /// Executable names parallel to tray, resolved once per icon update.
+    pub tray_owners: Vec<String>,
 
     pub weather: Option<Weather>,
     pub towns: Vec<Town>,
@@ -461,6 +463,7 @@ impl State {
             shot: None,
             volume_until: None,
             tray: vec![],
+            tray_owners: vec![],
             weather: None,
             towns: vec![],
             events: vec![],

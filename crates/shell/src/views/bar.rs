@@ -256,6 +256,26 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.text(&degrees(st, w.temp), 13.0, 600, c.text);
                 });
             }
+            // The original live notification icon, between the weather and Wi-Fi.
+            // Hidden / disconnected devices are never shown as placeholders.
+            for (i, t) in st.tray.iter().enumerate() {
+                let owner = st.tray_owners.get(i).map_or("", String::as_str);
+                if t.hidden || t.of_windows() || t.image.is_none() || !st.cfg.bar.tray_pinned(owner, &t.tip) {
+                    continue;
+                }
+                let tip = if t.tip.is_empty() {
+                    tr("App in the background").to_string()
+                } else {
+                    t.tip.replace(['\r', '\n'], " ")
+                };
+                f.add(25.0, |ui, r| {
+                    let q = r.center(25.0, 30.0);
+                    ui.picture(&IconRef::File(format!("tray:{i}")), q.center(20.0, 20.0));
+                    let s = ui.spot(q, &tip, 11.0, Act::Tray(i));
+                    s.alt = Act::TrayMenu(i);
+                    s.tip = Some(tip);
+                });
+            }
             let now = format!("{}, {}", if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name }, percent(st.sound.volume));
             chunk(f, tr("Quick settings"), now, Act::Toggle(What::Quick(Quick::Main)), &mut |f| {
                 if !st.in_use.microphone.is_empty() {
