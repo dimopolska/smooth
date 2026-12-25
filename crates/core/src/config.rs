@@ -172,6 +172,9 @@ pub struct Bar {
     pub hidden_apps: Vec<String>,
     pub icons: BTreeMap<String, String>,
     pub start_pins: Option<Vec<String>>,
+    /// Executable-name prefixes and tooltip prefixes of tray icons shown on the status island.
+    pub tray_pin_apps: Vec<String>,
+    pub tray_pin_tips: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -295,7 +298,22 @@ impl Default for Bar {
             hidden_apps: vec![],
             icons: BTreeMap::new(),
             start_pins: None,
+            tray_pin_apps: vec!["LogiBatteryTray".into()],
+            tray_pin_tips: vec!["G502 X PLUS:".into()],
         }
+    }
+}
+impl Bar {
+    /// Match a live notification icon without relying on its changing percentage or HWND.
+    pub fn tray_pinned(&self, exe_stem: &str, tip: &str) -> bool {
+        fn matches(value: &str, prefixes: &[String]) -> bool {
+            let value = value.trim().to_lowercase();
+            prefixes.iter().any(|prefix| {
+                let prefix = prefix.trim().to_lowercase();
+                !prefix.is_empty() && value.starts_with(prefix.as_str())
+            })
+        }
+        matches(exe_stem, &self.tray_pin_apps) || matches(tip, &self.tray_pin_tips)
     }
 }
 impl Default for Home {
@@ -410,6 +428,18 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn logi_tray_pins_match_live_icons_and_old_configs() {
+        let c = Config::parse("[bar]\nlabels = false\n");
+        assert!(!c.bar.labels);
+        assert!(c.bar.tray_pinned("LogiBatteryTray-1.3", "Headset: 20%"));
+        assert!(c.bar.tray_pinned("", "G502 X PLUS: 50%"));
+        assert!(c.bar.tray_pinned("", "g502 x plus: 100%"));
+        assert!(!c.bar.tray_pinned("explorer", "Wi-Fi"));
+        assert!(!c.bar.tray_pinned("lghub", "Logitech G HUB"));
+        let disabled = Config::parse("[bar]\ntray_pin_apps = []\ntray_pin_tips = []\n");
+        assert!(!disabled.bar.tray_pinned("LogiBatteryTray", "G502 X PLUS: 50%"));
+    }
     #[test]
     fn round_trip() {
         let mut c = Config::default();
